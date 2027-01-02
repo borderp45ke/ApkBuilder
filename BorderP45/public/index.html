@@ -7,6 +7,7 @@
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0088cc">
   <script src="https://unpkg.com/@tonconnect/ui@3.0.0/dist/tonconnect-ui.min.js"></script>
+  <script src="/ton-payloads.js"></script>
   <style>
     :root {
       --bg-color: #0f172a;
@@ -235,7 +236,7 @@
       <h1>BorderP45 Portal</h1>
       <p>TON & Jetton Transfers</p>
       <div id="ton-connect"></div>
-      <div id="connectionStatus" class="offline-badge">Checking connection...</div>
+      <div id="connectionStatus" class="offline-badge" role="status" aria-live="polite">Checking connection...</div>
     </header>
 
     <div class="wallet-card">
@@ -252,7 +253,7 @@
       <button class="tab-btn active" id="tab-ton" role="tab" aria-selected="true" tabindex="0" aria-controls="tonTab" onclick="switchTab('tonTab', this)">TON Transfer</button>
       <button class="tab-btn" id="tab-jetton" role="tab" aria-selected="false" tabindex="-1" aria-controls="jettonTab" onclick="switchTab('jettonTab', this)">Jetton Transfer</button>
       <button class="tab-btn" id="tab-activity" role="tab" aria-selected="false" tabindex="-1" aria-controls="activityTab" onclick="switchTab('activityTab', this)">Activity</button>
-      <button class="tab-btn" id="tonconnectTabBtn" role="tab" aria-selected="false" tabindex="-1" aria-controls="tonconnectTab" onclick="switchTab('tonconnectTab', this)">TonConnect</button>
+      <button class="tab-btn" id="tonConnectTabBtn" role="tab" aria-selected="false" tabindex="-1" aria-controls="tonConnectTab" onclick="switchTab('tonConnectTab', this)">TON Connect</button>
     </div>
 
     <!-- TON Tab -->
@@ -273,16 +274,16 @@
           <label for="tonComment">Comment / Payload (Optional)</label>
           <input type="text" id="tonComment" placeholder="Transfer memo">
         </div>
-        <button type="submit" class="btn-submit">Send TON</button>
+        <button type="submit" class="btn-submit" id="tonSubmitBtn">Send TON</button>
       </form>
-      <div id="tonStatus" class="status-card" aria-live="polite"></div>
+      <div id="tonStatus" class="status-card" role="status" aria-live="polite"></div>
     </div>
 
     <!-- Jetton Tab -->
     <div id="jettonTab" class="tab-content" role="tabpanel" aria-labelledby="tab-jetton">
       <form id="jettonForm" onsubmit="handleJettonTransfer(event)">
         <div class="form-group">
-          <label for="jettonMaster">Jetton Master / Wallet Address</label>
+          <label for="jettonMaster">Jetton Master Address</label>
           <input type="text" id="jettonMaster" placeholder="e.g. EQB..." required>
         </div>
         <div class="form-group">
@@ -297,9 +298,9 @@
           <label for="jettonComment">Comment / Payload (Optional)</label>
           <input type="text" id="jettonComment" placeholder="Transfer memo">
         </div>
-        <button type="submit" class="btn-submit">Send Jetton</button>
+        <button type="submit" class="btn-submit" id="jettonSubmitBtn">Send Jetton</button>
       </form>
-      <div id="jettonStatus" class="status-card" aria-live="polite"></div>
+      <div id="jettonStatus" class="status-card" role="status" aria-live="polite"></div>
     </div>
 
     <!-- Activity Tab -->
@@ -308,33 +309,28 @@
       <div id="activityList" style="color: var(--text-muted); font-size:0.9rem;">Connect your wallet to view transactions.</div>
     </div>
 
-    <!-- TonConnect Tab -->
-    <div id="tonconnectTab" class="tab-content">
-      <form id="tonconnectForm" onsubmit="handleParseTonconnect(event)">
+    <!-- TON Connect Tab -->
+    <div id="tonConnectTab" class="tab-content">
+      <form id="tonConnectForm" onsubmit="handleTonConnectParse(event)">
         <div class="form-group">
-          <label for="tcUrl">TonConnect Request Link or Raw Params</label>
-          <textarea id="tcUrl" rows="3" placeholder="https://connect.gramwallet.io/?v=2&id=..."></textarea>
+          <label for="tonConnectUrl">TON Connect Endpoint URL</label>
+          <input type="text" id="tonConnectUrl" placeholder="https://connect.gramwallet.io/?v=2&id=..." required>
         </div>
-        <button type="submit" class="btn-submit">Parse Request</button>
+        <button type="submit" class="btn-submit">Parse Endpoint</button>
       </form>
-
-      <div id="tcDetails" style="display:none; margin-top:16px;">
-        <div class="form-group">
-          <label>Manifest URL</label>
-          <input type="text" id="tcManifestUrl" readonly>
-        </div>
-        <div class="form-group">
-          <label>Proof Payload</label>
-          <input type="text" id="tcProofPayload" readonly>
-        </div>
-        <div class="form-group">
-          <label>Return URL</label>
-          <input type="text" id="tcReturnUrl" readonly>
-        </div>
-        <button type="button" class="btn-submit" onclick="handleConnectApprove()">Approve Connection</button>
+      <div id="tonConnectStatus" class="status-card"></div>
+      <div id="tonConnectDetails" style="display:none; margin-top:16px; background-color:#0f172a; padding:16px; border-radius:8px; border:1px solid var(--border-color);">
+        <h3 style="font-size:1.05rem; margin-bottom:12px; color:#38bdf8;">Parsed Endpoint Details</h3>
+        <p style="font-size:0.85rem; margin-bottom:6px;"><strong>Host:</strong> <span id="tcHost"></span></p>
+        <p style="font-size:0.85rem; margin-bottom:6px;" id="tcTonAddressRow" style="display:none;"><strong>TON Address:</strong> <span id="tcTonAddress" style="word-break:break-all;"></span></p>
+        <p style="font-size:0.85rem; margin-bottom:6px;"><strong>Version:</strong> <span id="tcVersion"></span></p>
+        <p style="font-size:0.85rem; margin-bottom:6px;"><strong>Client ID:</strong> <span id="tcClientId" style="word-break:break-all;"></span></p>
+        <p style="font-size:0.85rem; margin-bottom:6px;"><strong>Trace ID:</strong> <span id="tcTraceId"></span></p>
+        <p style="font-size:0.85rem; margin-bottom:6px;"><strong>Manifest URL:</strong> <a id="tcManifestUrl" href="#" target="_blank" style="color:#38bdf8; word-break:break-all;"></a></p>
+        <p style="font-size:0.85rem; margin-bottom:6px;"><strong>Return URL:</strong> <span id="tcReturnUrl" style="word-break:break-all;"></span></p>
+        <p style="font-size:0.85rem; margin-bottom:12px;"><strong>Requested Items:</strong> <pre id="tcItems" style="background:#1e293b; padding:8px; border-radius:6px; font-size:0.8rem; overflow-x:auto;"></pre></p>
+        <button type="button" class="btn-submit" style="background-color:#22c55e;" onclick="handleTonConnectEstablish()">Simulate Wallet Connection</button>
       </div>
-
-      <div id="tcStatus" class="status-card"></div>
     </div>
   </div>
 
@@ -414,14 +410,18 @@
 
         if (res.ok) {
           const data = await res.json();
-          if (data.balance !== undefined) {
+          if (data.simulated) {
+            document.getElementById('walletBalance').textContent = '— TON';
+          } else if (data.balance !== undefined) {
             document.getElementById('walletBalance').textContent = data.balance + ' TON';
           }
         }
         if (txRes.ok) {
           const txData = await txRes.json();
           const activityEl = document.getElementById('activityList');
-          if (txData.transactions && txData.transactions.length > 0) {
+          if (txData.simulated) {
+            activityEl.textContent = 'Live transactions are unavailable right now.';
+          } else if (txData.transactions && txData.transactions.length > 0) {
             activityEl.innerHTML = txData.transactions.map(tx => `
               <div class="tx-item">
                 <div>
@@ -442,7 +442,8 @@
 
     function fillMaxTonAmount() {
       const balanceText = document.getElementById('walletBalance').textContent;
-      const num = parseFloat(balanceText);
+      // Keep 0.05 TON back: the network fee is paid from the same balance.
+      const num = Math.floor((parseFloat(balanceText) - 0.05) * 1e9) / 1e9;
       if (!isNaN(num) && num > 0) {
         document.getElementById('tonAmount').value = num;
         document.getElementById('tonAmount').focus();
@@ -450,6 +451,19 @@
     }
 
     let currentAddress = '';
+    let currentRawAddress = '';
+    let currentChain = '';
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showStatus(statusDiv, kind, html) {
+      statusDiv.className = 'status-card ' + kind;
+      statusDiv.style.display = 'block';
+      statusDiv.innerHTML = html;
+    }
+
     function copyWalletAddress() {
       if (!currentAddress) return;
       navigator.clipboard.writeText(currentAddress).then(() => {
@@ -463,20 +477,52 @@
       });
     }
 
+    // Fires on connect (Tonkeeper, ...), disconnect and when a saved session is restored.
     tonConnectUI.onStatusChange(wallet => {
       const copyBtn = document.getElementById('copyAddressBtn');
       const addrEl = document.getElementById('walletAddress');
-      const address = wallet?.account?.address || '';
-      currentAddress = address;
-      addrEl.textContent = address ? address.slice(0, 8) + '…' + address.slice(-8) : 'Not connected';
-      copyBtn.style.display = address ? 'inline-block' : 'none';
-      if (address) {
-        fetchTonAccountInfo(address);
+      const raw = wallet?.account?.address || '';
+      currentRawAddress = raw;
+      currentChain = wallet?.account?.chain || '';
+      // The wallet reports a raw address (0:abc…); show the user-friendly form instead.
+      currentAddress = raw ? TON_CONNECT_UI.toUserFriendlyAddress(raw, currentChain === '-3') : '';
+      addrEl.textContent = currentAddress ? currentAddress.slice(0, 8) + '…' + currentAddress.slice(-8) : 'Not connected';
+      copyBtn.style.display = currentAddress ? 'inline-block' : 'none';
+      if (raw) {
+        fetchTonAccountInfo(raw);
       } else {
         document.getElementById('walletBalance').textContent = '— TON';
         document.getElementById('activityList').textContent = 'Connect your wallet to view transactions.';
       }
     });
+
+    // Opens the wallet connect modal when needed. Returns true when a wallet is connected.
+    function requireWallet(statusDiv) {
+      if (tonConnectUI.connected && currentRawAddress) return true;
+      showStatus(statusDiv, 'error', '<strong>Wallet not connected:</strong> connect Tonkeeper (or another TON Connect wallet), then send again.');
+      tonConnectUI.openModal();
+      return false;
+    }
+
+    function transactionRequest(messages) {
+      const request = { validUntil: Math.floor(Date.now() / 1000) + 300, messages };
+      if (currentChain) request.network = currentChain;
+      return request;
+    }
+
+    // Sends the request to the connected wallet, which shows it to the user and signs it.
+    // Nothing is sent from this server, and the app never sees a private key.
+    async function sendToWallet(messages, statusDiv) {
+      const result = await tonConnectUI.sendTransaction(transactionRequest(messages));
+      showStatus(statusDiv, 'success', '<strong>Approved in your wallet.</strong><br>The transaction was signed and is being broadcast. It can take a few seconds to show under Activity.<br><small>BOC: ' + escapeHtml(result.boc.slice(0, 48)) + '…</small>');
+      setTimeout(() => currentRawAddress && fetchTonAccountInfo(currentRawAddress), 8000);
+    }
+
+    function describeError(err) {
+      const msg = err && err.message ? err.message : String(err);
+      if (/reject|declin|cancel/i.test(msg)) return 'The request was declined in the wallet.';
+      return msg;
+    }
 
     async function handleTonTransfer(event) {
       event.preventDefault();
@@ -487,40 +533,109 @@
 
       statusDiv.className = 'status-card';
       statusDiv.style.display = 'none';
+      if (!requireWallet(statusDiv)) return;
+
       btn.disabled = true;
-      btn.textContent = 'Sending TON...';
+      btn.textContent = 'Waiting for wallet...';
       form.setAttribute('aria-busy', 'true');
 
-      const recipient = document.getElementById('tonRecipient').value;
-      const amount = document.getElementById('tonAmount').value;
-      const comment = document.getElementById('tonComment').value;
-
       try {
-        const response = await fetch('/api/transfer/ton', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ recipient, amount, comment })
-        });
-        const result = await response.json();
-        if (response.ok && result.success) {
-          statusDiv.className = 'status-card success';
-          statusDiv.style.display = 'block';
-          statusDiv.innerHTML = `<strong>Success!</strong><br>${result.message}<br><small>Tx Hash: ${result.tx_hash}</small>`;
-        } else {
-          statusDiv.className = 'status-card error';
-          statusDiv.style.display = 'block';
-          statusDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Failed to send TON'}`;
-        }
+        const recipient = document.getElementById('tonRecipient').value.trim();
+        const comment = document.getElementById('tonComment').value;
+        TonPayloads.parseAddress(recipient); // rejects a mistyped address before the wallet opens
+        const message = { address: recipient, amount: TonPayloads.tonToNano(document.getElementById('tonAmount').value).toString() };
+        if (comment) message.payload = TonPayloads.commentPayload(comment);
+        await sendToWallet([message], statusDiv);
       } catch (err) {
-        statusDiv.className = 'status-card error';
-        statusDiv.style.display = 'block';
-        statusDiv.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
+        showStatus(statusDiv, 'error', '<strong>Error:</strong> ' + escapeHtml(describeError(err)));
       } finally {
         btn.disabled = false;
         btn.textContent = originalText;
         form.removeAttribute('aria-busy');
       }
     }
+
+    let currentParsedData = null;
+
+    async function handleTonConnectParse(event) {
+      event.preventDefault();
+      const statusDiv = document.getElementById('tonConnectStatus');
+      const detailsDiv = document.getElementById('tonConnectDetails');
+      statusDiv.className = 'status-card';
+      statusDiv.style.display = '';
+      detailsDiv.style.display = 'none';
+      currentParsedData = null;
+
+      const url = document.getElementById('tonConnectUrl').value;
+
+      try {
+        const response = await fetch('/api/tonconnect/parse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const result = await response.json();
+        if (response.ok && result.success) {
+          currentParsedData = result.parsed;
+          document.getElementById('tcHost').textContent = result.parsed.host || 'N/A';
+          if (result.parsed.ton_address) {
+            document.getElementById('tcTonAddress').textContent = result.parsed.ton_address;
+            document.getElementById('tcTonAddressRow').style.display = 'block';
+          } else {
+            document.getElementById('tcTonAddressRow').style.display = 'none';
+          }
+          document.getElementById('tcVersion').textContent = result.parsed.version || 'N/A';
+          document.getElementById('tcClientId').textContent = result.parsed.id || 'N/A';
+          document.getElementById('tcTraceId').textContent = result.parsed.trace_id || 'N/A';
+
+          const manifestElem = document.getElementById('tcManifestUrl');
+          manifestElem.textContent = result.parsed.manifest_url || 'N/A';
+          manifestElem.href = result.parsed.manifest_url || '#';
+
+          document.getElementById('tcReturnUrl').textContent = result.parsed.return_url || 'N/A';
+          document.getElementById('tcItems').textContent = JSON.stringify(result.parsed.items, null, 2);
+
+          detailsDiv.style.display = 'block';
+        } else {
+          statusDiv.className = 'status-card error';
+          statusDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Failed to parse endpoint URL'}`;
+        }
+      } catch (err) {
+        statusDiv.className = 'status-card error';
+        statusDiv.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
+      }
+    }
+
+    async function handleTonConnectEstablish() {
+      if (!currentParsedData) return;
+      const statusDiv = document.getElementById('tonConnectStatus');
+
+      try {
+        const response = await fetch('/api/tonconnect/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: currentParsedData.id,
+            manifest_url: currentParsedData.manifest_url,
+            wallet_address: 'EQD_simulated_wallet_address_12345'
+          })
+        });
+        const result = await response.json();
+        if (response.ok && result.success) {
+          statusDiv.className = 'status-card success';
+          statusDiv.innerHTML = `<strong>Success!</strong><br>${result.message}<br><small>Session ID: ${result.session_id}</small><br><small>Connected Address: ${result.wallet_address}</small>`;
+        } else {
+          statusDiv.className = 'status-card error';
+          statusDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Failed to establish connection'}`;
+        }
+      } catch (err) {
+        statusDiv.className = 'status-card error';
+        statusDiv.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
+      }
+    }
+
+    // 0.05 TON travels with a jetton transfer to pay for the jetton wallets' gas; the unused part is returned.
+    const JETTON_TRANSFER_GAS_NANO = '50000000';
 
     async function handleJettonTransfer(event) {
       event.preventDefault();
@@ -531,35 +646,42 @@
 
       statusDiv.className = 'status-card';
       statusDiv.style.display = 'none';
+      if (!requireWallet(statusDiv)) return;
+
       btn.disabled = true;
-      btn.textContent = 'Sending Jetton...';
+      btn.textContent = 'Waiting for wallet...';
       form.setAttribute('aria-busy', 'true');
 
-      const jettonMaster = document.getElementById('jettonMaster').value;
-      const recipient = document.getElementById('jettonRecipient').value;
-      const amount = document.getElementById('jettonAmount').value;
-      const comment = document.getElementById('jettonComment').value;
-
       try {
-        const response = await fetch('/api/transfer/jetton', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jetton_master: jettonMaster, recipient, amount, comment })
+        const master = document.getElementById('jettonMaster').value.trim();
+        const recipient = TonPayloads.parseAddress(document.getElementById('jettonRecipient').value);
+        const comment = document.getElementById('jettonComment').value;
+        TonPayloads.parseAddress(master);
+
+        // The transfer goes to the sender's own jetton wallet contract for this jetton.
+        const res = await fetch('/api/ton/jetton/' + encodeURIComponent(master) + '/' + encodeURIComponent(currentRawAddress));
+        const info = await res.json();
+        if (!res.ok || !info.success) throw new Error(info.error || 'Could not look up your jetton wallet');
+
+        const amount = TonPayloads.decimalToUnits(document.getElementById('jettonAmount').value, info.decimals);
+        if (info.balance && amount > BigInt(info.balance)) throw new Error('Amount is more than your jetton balance');
+
+        const sender = TonPayloads.parseAddress(currentRawAddress);
+        const body = TonPayloads.jettonTransferBody({
+          queryId: BigInt(Date.now()),
+          amount,
+          destination: recipient,
+          responseDestination: sender,
+          forwardTon: comment ? 1n : 0n,
+          comment
         });
-        const result = await response.json();
-        if (response.ok && result.success) {
-          statusDiv.className = 'status-card success';
-          statusDiv.style.display = 'block';
-          statusDiv.innerHTML = `<strong>Success!</strong><br>${result.message}<br><small>Tx Hash: ${result.tx_hash}</small>`;
-        } else {
-          statusDiv.className = 'status-card error';
-          statusDiv.style.display = 'block';
-          statusDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Failed to send Jetton'}`;
-        }
+        await sendToWallet([{
+          address: TonPayloads.toFriendly(TonPayloads.parseAddress(info.wallet_address), { bounceable: true, testOnly: currentChain === '-3' }),
+          amount: JETTON_TRANSFER_GAS_NANO,
+          payload: body
+        }], statusDiv);
       } catch (err) {
-        statusDiv.className = 'status-card error';
-        statusDiv.style.display = 'block';
-        statusDiv.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
+        showStatus(statusDiv, 'error', '<strong>Error:</strong> ' + escapeHtml(describeError(err)));
       } finally {
         btn.disabled = false;
         btn.textContent = originalText;
@@ -567,96 +689,15 @@
       }
     }
 
-    let currentTcParsedData = null;
-
     async function checkUrlParamsAndParse() {
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.has('v') || urlParams.has('r') || urlParams.has('id')) {
-        switchTab('tonconnectTab', document.getElementById('tonconnectTabBtn'));
-        document.getElementById('tcUrl').value = window.location.href;
-        await parseTonconnectUrl(window.location.href);
+        switchTab('tonConnectTab', document.getElementById('tonConnectTabBtn'));
+        document.getElementById('tonConnectUrl').value = window.location.href;
+        document.getElementById('tonConnectForm').requestSubmit();
       }
     }
 
-    async function parseTonconnectUrl(urlStr) {
-      const statusDiv = document.getElementById('tcStatus');
-      const detailsDiv = document.getElementById('tcDetails');
-      statusDiv.className = 'status-card';
-      statusDiv.style.display = 'none';
-
-      try {
-        const response = await fetch('/api/tonconnect/parse', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: urlStr })
-        });
-        const result = await response.json();
-        if (response.ok && result.success) {
-          currentTcParsedData = result;
-          detailsDiv.style.display = 'block';
-          document.getElementById('tcManifestUrl').value = result.manifestUrl || 'N/A';
-
-          let proofPayload = '';
-          if (Array.isArray(result.items)) {
-            const proofItem = result.items.find(i => i.name === 'ton_proof');
-            if (proofItem) proofPayload = proofItem.payload || '';
-          }
-          document.getElementById('tcProofPayload').value = proofPayload || 'N/A';
-          document.getElementById('tcReturnUrl').value = result.ret || 'N/A';
-
-          statusDiv.className = 'status-card success';
-          statusDiv.innerHTML = `<strong>TonConnect Request Parsed!</strong><br>Version: ${result.v || '2'}, ID: ${result.id || 'N/A'}`;
-        } else {
-          statusDiv.className = 'status-card error';
-          statusDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Failed to parse TonConnect request'}`;
-        }
-      } catch (err) {
-        statusDiv.className = 'status-card error';
-        statusDiv.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
-      }
-    }
-
-    async function handleParseTonconnect(event) {
-      event.preventDefault();
-      const rawUrl = document.getElementById('tcUrl').value;
-      if (rawUrl) {
-        await parseTonconnectUrl(rawUrl);
-      }
-    }
-
-    async function handleConnectApprove() {
-      if (!currentTcParsedData) return;
-      const statusDiv = document.getElementById('tcStatus');
-
-      let proofPayload = '';
-      if (Array.isArray(currentTcParsedData.items)) {
-        const proofItem = currentTcParsedData.items.find(i => i.name === 'ton_proof');
-        if (proofItem) proofPayload = proofItem.payload || '';
-      }
-
-      try {
-        const response = await fetch('/api/tonconnect/connect', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: currentTcParsedData.id,
-            ret: currentTcParsedData.ret,
-            proof_payload: proofPayload
-          })
-        });
-        const result = await response.json();
-        if (response.ok && result.success) {
-          statusDiv.className = 'status-card success';
-          statusDiv.innerHTML = `<strong>Approved!</strong><br>${result.message}<br><pre style="margin-top:8px; font-size:0.75rem; word-break:break-all;">${JSON.stringify(result.response, null, 2)}</pre>`;
-        } else {
-          statusDiv.className = 'status-card error';
-          statusDiv.innerHTML = `<strong>Error:</strong> ${result.error || 'Failed to connect'}`;
-        }
-      } catch (err) {
-        statusDiv.className = 'status-card error';
-        statusDiv.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
-      }
-    }
 
     window.addEventListener('DOMContentLoaded', checkUrlParamsAndParse);
   </script>
